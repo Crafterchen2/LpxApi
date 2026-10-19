@@ -13,10 +13,7 @@ public readonly record struct LpxSignedByte : IByteTransmittable
     public LpxSignedByte(sbyte sb)
     {
         SignedByteOutOfRange.Test(sb);
-        var neg = sb < 0;
-        sb &= 0b0011_1111;
-        if (neg) sb |= 0b0100_0000;
-        Value = (byte)sb;
+        Value = (byte)(sb & 0b0111_1111);
     }
 
     public static implicit operator byte(LpxSignedByte b) => b.Value;
