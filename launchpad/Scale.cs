@@ -15,8 +15,7 @@ public readonly record struct Scale : IByteTransmittable
 
     public Scale(LpxBool[] definition)
     {
-        if (definition.Length != 11)
-            throw new ArgumentException($"{nameof(definition)} must be 11.", nameof(definition));
+        if (definition.Length != 11) throw new ArgumentException($"Length of {nameof(definition)} array must be 11.", nameof(definition));
         CustomScale = true;
         Preset = null;
         Definition = definition;
@@ -25,8 +24,9 @@ public readonly record struct Scale : IByteTransmittable
     public byte[] ToBytes()
     {
         if (!CustomScale) return [LpxBool.False, Preset!.Value];
-        var rv = new List<byte> { LpxBool.True };
-        rv.AddRange(Definition!.Select(d => d.Value));
-        return rv.ToArray();
+        return [
+            LpxBool.True,
+            .. Definition!.Select(d => d.Value)
+        ];
     }
 }

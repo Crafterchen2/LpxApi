@@ -58,16 +58,23 @@ public abstract class Launchpad : IDisposable
     //Convenience functions
     #region ConvFunc
 
-    public abstract void ResetStartupAnimation();
+    public virtual void ResetStartupAnimation() => SetStartupAnimation(0x1e, new StartupRgb[]
+    {
+        new(0x04, 0x00, 0x00), new(0x0c, 0x00, 0x00),
+        new(0x25, 0x00, 0x00), new(0x4e, 0x04, 0x00),
+        new(0x7f, 0x0c, 0x00), new(0x7f, 0x25, 0x25),
+        new(0x00, 0x4e, 0x4e), new(0x04, 0x25, 0x7f),
+        new(0x0c, 0x0c, 0x7f), new(0x25, 0x04, 0x4e),
+        new(0x4e, 0x4e, 0x00), new(0x25, 0x7f, 0x00),
+        new(0x0c, 0x7f, 0x00), new(0x04, 0x4e, 0x00),
+        new(0x00, 0x25, 0x25), new(0x00, 0x00, 0x0c),
+        new(0x00, 0x00, 0x04)
+    });
 
     #endregion
 
-    #region SysExSet
-    
-    public abstract void SelectLayout(Layout layout);
-    public abstract void DawFaderSetup(LpxBool horizontal, Fader[] faders);
-    public abstract void ApplyColors(Colorspec[] colors);
-    public abstract void VelocityCurve(Curve curve, UInt7? fixedVelocity = null);
+    #region SysExFunc
+
     public abstract void TextScrolling();
     public abstract void TextScrolling(LpxBool loop);
     public abstract void TextScrolling(LpxBool loop, LpxSignedByte speed);
@@ -75,50 +82,119 @@ public abstract class Launchpad : IDisposable
     public abstract void TextScrolling(LpxBool loop, LpxSignedByte speed, UInt7 r, UInt7 g, UInt7 b);
     public abstract void TextScrolling(LpxBool loop, LpxSignedByte speed, Palette palette, string asciiText);
     public abstract void TextScrolling(LpxBool loop, LpxSignedByte speed, UInt7 r, UInt7 g, UInt7 b, string asciiText);
-    public abstract void Brightness(UInt7 brightness);
-    public abstract void LedSleep(LpxBool ledOn);
-    public abstract void LedFeedback(LpxBool internalOn, LpxBool externalOn);
-    public abstract void AftertouchConfig(AftertouchType type, AftertouchThreshold threshold);
-    public abstract void FaderVelocity(LpxBool velocitySensitive);
-    public abstract void ProgrammerMode(LpxBool enter);
-    public abstract void DawNoteDrumRack(NoteDrumRackMode mode);
-    public abstract void DawMode(LpxBool enter);
-    public abstract void DawStateClear(LpxBool clearSession, LpxBool clearDrumRack, LpxBool clearControlChanges);
-    public abstract void DrumRackPosition(LpxHalfByte offset);
-    public abstract void DawSessionButton(Palette paletteActive, Palette paletteInactive);
-    public abstract void NoteMode(LpxBool scaleMode);
-    public abstract void NoteModeConfig(LpxBool scaleMode, LpxSignedByte octave, Transposition transposition);
-    public abstract void NoteModeConfig(LpxBool scaleMode, LpxSignedByte octave, Transposition transposition, MidiChannel channel, NoOverlapWidth width, Scale scale);
-    public abstract void DawNoteModeActiveColor(Palette palette);
-    public abstract void NoteModeColors(Palette paletteActive, Palette paletteRoot, Palette paletteInScale, Palette paletteOoScale);
-    public abstract void Rotation(LpxBool enable);
-    public abstract void StartupAnimation(UInt7 interval, StartupRgb[] rgbs);
+    public abstract void ClearDawState(LpxBool clearSession, LpxBool clearDrumRack, LpxBool clearControlChanges);
+
+    #endregion
+
+    #region SysExSet
+    
+    public abstract void SetLayout(Layout layout);
+    public abstract void SetDawFader(LpxBool horizontal, Fader[] faders);
+    public abstract void SetLedLighting(Colorspec[] colors);
+    public abstract void SetVelocityCurve(Curve curve, UInt7? fixedVelocity = null);
+    // See functions for Text Scrolling
+    public abstract void SetBrightness(UInt7 brightness);
+    public abstract void SetLedSleep(LpxBool ledOn);
+    public abstract void SetLedFeedback(LpxBool internalOn, LpxBool externalOn);
+    public abstract void SetAftertouchConfig(AftertouchType type, AftertouchThreshold threshold);
+    public abstract void SetFaderVelocitySensitive(LpxBool velocitySensitive);
+    public abstract void SetProgrammerMode(LpxBool enter);
+    public abstract void SetDawNoteDrumRackMode(NoteDrumRackMode mode);
+    public abstract void SetDawMode(LpxBool enter);
+    // See functions for Clear DAW State
+    public abstract void SetDrumRackPosition(LpxHalfByte offset);
+    public abstract void SetSessionButtonColor(Palette paletteActive, Palette paletteInactive);
+    public abstract void SetNoteModeScaleMode(LpxBool scaleMode);
+    public abstract void SetNoteModeConfig(LpxBool scaleMode, LpxSignedByte octave, Transposition transposition);
+    public abstract void SetNoteModeConfig(LpxBool scaleMode, LpxSignedByte octave, Transposition transposition, MidiChannel channel, NoOverlapWidth width, Scale scale);
+    public abstract void SetDawNoteActiveColor(Palette palette);
+    public abstract void SetNoteModeColors(Palette paletteActive, Palette paletteRoot, Palette paletteInScale, Palette paletteOutOfScale);
+    public abstract void SetRotation(LpxBool enable);
+    public abstract void SetStartupAnimation(UInt7 interval, StartupRgb[] rgbs);
     
     #endregion
 
-    #region SysExGet
+    #region SysExRequest
     
     // The comment represents an example message that can be sent by the launchpad.
-    public abstract LpxVersion DeviceInquiry();
-    public abstract Layout GetSelectedLayout(); // [Header F0 00 20 29 02 0C] [Command 00] [layout 01] [Footer F7]
-    public abstract (LpxBool isHorizontal, Fader[] fader) GetFaderSetup(); // [Header F0 00 20 29 02 0C] [Command 01] 00 [orientation 01] [fader #0 00 00 00 00] [fader #1 01 00 00 00] [fader #2 02 00 00 00] [fader #3 03 00 00 00] [fader #4 04 00 00 00] [fader #5 05 00 00 00] [fader #6 06 00 00 00] [fader #7 07 00 00 00] [Footer F7]
-    public abstract (Curve curve, UInt7 fixedVelocity) GetVelocityCurve(); // [Header F0 00 20 29 02 0C] [Command 04] [curve 03] [fixedVelocity 40] [Footer F7]
-    public abstract UInt7 GetBrightness(); // [Header F0 00 20 29 02 0C] [Command 08] [brightness 7F] [Footer F7]
-    public abstract LpxBool IsLedOn(); // [Header F0 00 20 29 02 0C] [Command 09] [isLedOn 01] [Footer F7]
-    public abstract (LpxBool internalOn, LpxBool externalOn) GetLedFeedback(); // [Header F0 00 20 29 02 0C] [Command 0A] [internal 01] [external 01] [Footer F7]
-    public abstract (AftertouchType type, AftertouchThreshold threshold) GetAftertouchConfig(); // [Header F0 00 20 29 02 0C] [Command 0B] [type 00] [threshold 01] [Footer F7]
-    public abstract LpxBool IsFaderVelocitySensitive(); // [Header F0 00 20 29 02 0C] [Command 0D] [velocitySensitive 01] [Footer F7]
-    public abstract LpxBool IsProgrammerMode(); // [Header F0 00 20 29 02 0C] [Command 0E] [isProgrammerMode 01] [Footer F7]
-    public abstract NoteDrumRackMode GetDawNoteDrumRackMode(); // [Header F0 00 20 29 02 0C] [Command 0F] [noteDrumRackMode 00] [Footer F7]
-    public abstract LpxBool IsDawModeEnabled(); // [Header F0 00 20 29 02 0C] [Command 10] [isDawModeEnabled 01] [Footer F7]
-    public abstract LpxHalfByte GetDrumRackPosition(); // [Header F0 00 20 29 02 0C] [Command 13] [position 24] [Footer F7]
-    public abstract (Palette active, Palette inactive) GetSessionButtonColor(); // [Header F0 00 20 29 02 0C] [Command 14] [active 20] [inactive 30] [Footer F7]
-    public abstract LpxBool IsNoteModeScale(); // [Header F0 00 20 29 02 0C] [Command 15] [isNoteMode 01] [Footer F7]
-    public abstract (LpxBool scaleMode, LpxSignedByte octave, Transposition transposition, MidiChannel channel, NoOverlapWidth width, Scale scale) GetNoteModeConfiguration(); // [Header F0 00 20 29 02 0C] [Command 16] [scaleMode 00] [octave 06] [transposition 74] [midiChannel 08] [width 05] 01 [definition 00 00 00 01 01 01 00 00 00 01 01] [Footer F7]
-    public abstract Palette GetDawNoteModeColor(); //[Header F0 00 20 29 02 0C] [Command 17] [color 66] [Footer F7]
-    public abstract (Palette paletteActive, Palette paletteRoot, Palette paletteInScale, Palette paletteOoScale) GetNoteModeColors(); // [Header F0 00 20 29 02 0C] [Command 22] [paletteActive 11] [paletteRoot 33] [paletteInScale 44] [paletteOoScale 55] [Footer F7]
-    public abstract LpxBool GetRotation(); // [Header F0 00 20 29 02 0C] [Command 23] [isRotated 01] [Footer F7]
-    public abstract StartupRgb[] GetStartupAnimation(); // [Header F0 00 20 29 02 0C] [Command 78] [rgb #0 1E] [rgb #1 04] ... [Footer F7]
+    public abstract void DeviceInquiry();
+    
+    public abstract void RequestLayout(); // [Header F0 00 20 29 02 0C] [Command 00] [layout 01] [Footer F7]
+    public abstract void RequestDawFader(); // [Header F0 00 20 29 02 0C] [Command 01] 00 [orientation 01] [fader #0 00 00 00 00] [fader #1 01 00 00 00] [fader #2 02 00 00 00] [fader #3 03 00 00 00] [fader #4 04 00 00 00] [fader #5 05 00 00 00] [fader #6 06 00 00 00] [fader #7 07 00 00 00] [Footer F7]
+    // No read back for Led Lighting
+    public abstract void RequestVelocityCurve(); // [Header F0 00 20 29 02 0C] [Command 04] [curve 03] [fixedVelocity 40] [Footer F7]
+    // No read back for Text Scrolling
+    public abstract void RequestBrightness(); // [Header F0 00 20 29 02 0C] [Command 08] [brightness 7F] [Footer F7]
+    public abstract void RequestLedSleep(); // [Header F0 00 20 29 02 0C] [Command 09] [isLedOn 01] [Footer F7]
+    public abstract void RequestLedFeedback(); // [Header F0 00 20 29 02 0C] [Command 0A] [internal 01] [external 01] [Footer F7]
+    public abstract void RequestAftertouchConfig(); // [Header F0 00 20 29 02 0C] [Command 0B] [type 00] [threshold 01] [Footer F7]
+    public abstract void RequestFaderVelocitySensitive(); // [Header F0 00 20 29 02 0C] [Command 0D] [velocitySensitive 01] [Footer F7]
+    public abstract void RequestProgrammerMode(); // [Header F0 00 20 29 02 0C] [Command 0E] [isProgrammerMode 01] [Footer F7]
+    public abstract void RequestDawNoteDrumRackMode(); // [Header F0 00 20 29 02 0C] [Command 0F] [noteDrumRackMode 00] [Footer F7]
+    public abstract void RequestDawMode(); // [Header F0 00 20 29 02 0C] [Command 10] [isDawModeEnabled 01] [Footer F7]
+    // No read back for Clear DAW State
+    public abstract void RequestDrumRackPosition(); // [Header F0 00 20 29 02 0C] [Command 13] [position 24] [Footer F7]
+    public abstract void RequestSessionButtonColor(); // [Header F0 00 20 29 02 0C] [Command 14] [active 20] [inactive 30] [Footer F7]
+    public abstract void RequestNoteModeScaleMode(); // [Header F0 00 20 29 02 0C] [Command 15] [isNoteMode 01] [Footer F7]
+    public abstract void RequestNoteModeConfig(); // [Header F0 00 20 29 02 0C] [Command 16] [scaleMode 00] [octave 06] [transposition 74] [midiChannel 08] [width 05] 01 [definition 00 00 00 01 01 01 00 00 00 01 01] [Footer F7]
+    public abstract void RequestDawNoteActiveColor(); //[Header F0 00 20 29 02 0C] [Command 17] [color 66] [Footer F7]
+    public abstract void RequestNoteModeColors(); // [Header F0 00 20 29 02 0C] [Command 22] [paletteActive 11] [paletteRoot 33] [paletteInScale 44] [paletteOutOfScale 55] [Footer F7]
+    public abstract void RequestRotation(); // [Header F0 00 20 29 02 0C] [Command 23] [isRotated 01] [Footer F7]
+    public abstract void RequestStartupAnimation(); // [Header F0 00 20 29 02 0C] [Command 78] [intervall 1E] [rgb.r #0 04] [rgb.g #0 00] [rgb.b #0 00] [rgb.r #1 0c] ... [Footer F7]
+
+    #endregion
+
+    #region SysExCallback
+
+    public event Action<LpxVersion>? DeviceInquiryReceived;
+    
+    public event Action<Layout>? LayoutReceived;
+    public event Action<LpxBool, Fader[]>? DawFaderReceived;
+    // No read back for Led Lighting
+    public event Action<Curve, UInt7>? VelocityCurveReceived;
+    // No read back for Text Scrolling
+    public event Action<UInt7>? BrightnessReceived;
+    public event Action<LpxBool>? LedSleepReceived;
+    public event Action<LpxBool, LpxBool>? LedFeedbackReceived;
+    public event Action<AftertouchType, AftertouchThreshold>? AftertouchConfigReceived;
+    public event Action<LpxBool>? FaderVelocitySensitiveReceived;
+    public event Action<LpxBool>? ProgrammerModeReceived;
+    public event Action<NoteDrumRackMode>? DawNoteDrumRackModeReceived;
+    public event Action<LpxBool>? DawModeReceived;
+    // No read back for Clear DAW State
+    public event Action<LpxHalfByte>? DrumRackPositionReceived;
+    public event Action<Palette, Palette>? SessionButtonColorReceived;
+    public event Action<LpxBool>? NoteModeScaleModeReceived;
+    public event Action<LpxBool, LpxSignedByte, Transposition, MidiChannel, NoOverlapWidth, Scale>? NoteModeConfigReceived;
+    public event Action<Palette>? DawNoteActiveColorReceived;
+    public event Action<Palette, Palette, Palette, Palette>? NoteModeColorsReceived;
+    public event Action<LpxBool>? RotationReceived;
+    public event Action<UInt7, StartupRgb[]>? StartupAnimationReceived;
+
+    protected void InvokeDeviceInquiryReceived(LpxVersion version) => DeviceInquiryReceived?.Invoke(version);
+    
+    protected void InvokeLayoutReceived(Layout layout) => LayoutReceived?.Invoke(layout);
+    protected void InvokeDawFaderReceived(LpxBool isHorizontal, Fader[] fader) => DawFaderReceived?.Invoke(isHorizontal, fader);
+    // No read back for Led Lighting
+    protected void InvokeVelocityCurveReceived(Curve curve, UInt7 fixedVelocity) => VelocityCurveReceived?.Invoke(curve, fixedVelocity);
+    // No read back for Text Scrolling
+    protected void InvokeBrightnessReceived(UInt7 brightness) => BrightnessReceived?.Invoke(brightness);
+    protected void InvokeLedSleepReceived(LpxBool isLedOn) => LedSleepReceived?.Invoke(isLedOn);
+    protected void InvokeLedFeedbackReceived(LpxBool internalOn, LpxBool externalOn) => LedFeedbackReceived?.Invoke(internalOn, externalOn);
+    protected void InvokeAftertouchConfigReceived(AftertouchType type, AftertouchThreshold threshold) => AftertouchConfigReceived?.Invoke(type, threshold);
+    protected void InvokeFaderVelocitySensitiveReceived(LpxBool velocitySensitive) => FaderVelocitySensitiveReceived?.Invoke(velocitySensitive);
+    protected void InvokeProgrammerModeReceived(LpxBool isProgrammerMode) => ProgrammerModeReceived?.Invoke(isProgrammerMode);
+    protected void InvokeDawNoteDrumRackModeReceived(NoteDrumRackMode noteDrumRackMode) => DawNoteDrumRackModeReceived?.Invoke(noteDrumRackMode);
+    protected void InvokeDawModeReceived(LpxBool isDawModeEnabled) => DawModeReceived?.Invoke(isDawModeEnabled);
+    // No read back for Clear DAW State
+    protected void InvokeDrumRackPositionReceived(LpxHalfByte position) => DrumRackPositionReceived?.Invoke(position);
+    protected void InvokeSessionButtonColorReceived(Palette active, Palette inactive) => SessionButtonColorReceived?.Invoke(active, inactive);
+    protected void InvokeNoteModeScaleModeReceived(LpxBool isNoteMode) => NoteModeScaleModeReceived?.Invoke(isNoteMode);
+    protected void InvokeNoteModeConfigReceived(LpxBool scaleMode, LpxSignedByte octave, Transposition transposition, MidiChannel channel, NoOverlapWidth width, Scale scale) => NoteModeConfigReceived?.Invoke(scaleMode, octave, transposition, channel, width, scale);
+    protected void InvokeDawNoteActiveColorReceived(Palette color) => DawNoteActiveColorReceived?.Invoke(color);
+    protected void InvokeNoteModeColorsReceived(Palette paletteActive, Palette paletteRoot, Palette paletteInScale, Palette paletteOutOfScale) => NoteModeColorsReceived?.Invoke(paletteActive, paletteRoot, paletteInScale, paletteOutOfScale);
+    protected void InvokeRotationReceived(LpxBool isRotated) => RotationReceived?.Invoke(isRotated);
+    protected void InvokeStartupAnimationReceived(UInt7 interval, StartupRgb[] rgbs) => StartupAnimationReceived?.Invoke(interval, rgbs);
 
     #endregion
 }

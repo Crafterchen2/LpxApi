@@ -1,4 +1,5 @@
 ﻿using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 using LpxApi.launchpad;
 using LpxApi.midi;
 using LpxApi.windows;
@@ -117,13 +118,13 @@ public static class LpxApi
                 throw new LpxApiException("midiOutPrepareHeader failed.");
             }
             
-            SendSysExDebugPrints(113,"Header prepared.");
+            PrintDebug("Header prepared.");
             
             // Double-check before setting IsSending
             if (IsSending) throw new SenderBusy();
             IsSending = true;
             
-            SendSysExDebugPrints(119,"Not Busy.");
+            PrintDebug("Not Busy.");
             
             // Send the message
             if (!Wap.midiOutLongMsg(phmo, pmhPtr, (uint)size))
@@ -133,7 +134,7 @@ public static class LpxApi
                 throw new LpxApiException("midiOutLongMsg failed.");
             }
             
-            SendSysExDebugPrints(129, "Send.");
+            PrintDebug("Send.");
             
             // Asynchronously wait for completion and clean up
             var sysexPtrCopy = sysexPtr;
@@ -143,7 +144,7 @@ public static class LpxApi
             Task.Run(() =>
             {
                 
-                SendSysExDebugPrints(139, "Task started.");
+                PrintDebug("Task started.");
                 
                 try
                 {
@@ -154,7 +155,7 @@ public static class LpxApi
                     while (!hdr.Flags.Done && waited < maxWait)
                     {
                         
-                        SendSysExDebugPrints(150, $"Waiting. Already waited {waited}ms");
+                        PrintDebug($"Waiting. Already waited {waited}ms");
                         
                         Thread.Sleep(10);
                         waited += 10;
@@ -169,12 +170,12 @@ public static class LpxApi
                 finally
                 {
                     
-                    SendSysExDebugPrints(165, "Wait over.");
+                    PrintDebug("Wait over.");
                     
                     IsSending = false;
                     Wap.midiOutUnprepareHeader(phmo, pmhPtrCopy, (uint)sizeCopy);
                     
-                    SendSysExDebugPrints(170, "Unprepared.");
+                    PrintDebug("Unprepared.");
                     
                     Marshal.FreeHGlobal(pmhPtrCopy);
                     Marshal.FreeHGlobal(sysexPtrCopy);
@@ -183,7 +184,7 @@ public static class LpxApi
         }
         catch
         {
-            SendSysExDebugPrints(179,"Entered Catch.");
+            PrintDebug("Entered Catch.");
             
             // Clean up on error (only if async task wasn't started)
             if (pmhPtr != IntPtr.Zero && !IsSending)
@@ -198,8 +199,8 @@ public static class LpxApi
         }
     }
 
-    private static void SendSysExDebugPrints(int line, string msg)
+    private static void PrintDebug(string msg, [CallerMemberName] string src = "" , [CallerLineNumber] int line = 0)
     {
-        //Console.WriteLine($"--{{DBG: SendSysEx}}--< {line}: {msg}");
+        Console.WriteLine($"--{{DBG: {src}}}--< {line}: {msg}");
     }
 }

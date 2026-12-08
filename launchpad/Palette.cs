@@ -160,8 +160,7 @@ public readonly struct Palette : IByteTransmittable, IEquatable<Palette>
         0x7d => Color125,
         0x7e => Color126,
         0x7f => Color127,
-        _ => throw new ArgumentOutOfRangeException(nameof(index), index,
-            $"No color found for index {index}. inex must be a postive value smaller than 128.")
+        _ => throw new ArgumentOutOfRangeException(nameof(index), index, $"No color found for index {index}. {nameof(index)} must be in [0, 127]")
     };
 
     public static readonly Palette Off = new(0, 0, 0, 0);
