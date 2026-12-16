@@ -1,67 +1,125 @@
+using AppleMidi.WindowsMultimedia;
+using AppleMidi.WindowsMultimedia.Midi;
 using LpxApi.midi;
+using LpxApi.windows;
+using System.Text;
 
 namespace LpxApi.launchpad;
 
 public sealed class PhysicalLaunchpad : Launchpad
 {
-    private IntPtr? _standaloneInPtr, _standaloneOutPtr, _dawInPtr, _dawOutPtr;
     private bool _disposeCalled;
 
-    public override bool Invalid => _disposeCalled || (_standaloneInPtr is null && _standaloneOutPtr is null && _dawInPtr is null && _dawOutPtr is null);
+    public override bool Invalid => _disposeCalled;
 
-    public PhysicalLaunchpad(uint? standaloneInId = null, uint? standaloneOutId = null, uint? dawInId = null, uint? dawOutId = null)
+    private MidiDevice midiDevice;
+
+    public PhysicalLaunchpad()
     {
-        if (standaloneInId is null && standaloneOutId is null && dawInId is null && dawOutId is null)
-        {
-            throw new ArgumentException("At least one parameter must be non-null.");
-        }
-        throw new NotImplementedException();
+        MmResult error = MidiDevices.OpenDevice(MidiDevices.LaunchPadInMidiChannelName, MidiDevices.LaunchPadOutMidiChannelName, out MidiDevice? device);
+
+        if (error)
+            throw new LpxApiException("Error Contructing Launchpad: " + error);
+
+        midiDevice = device!;
+
+        midiDevice.midiInChannel.MidiData += (channel, status, data1, data2) => { Console.WriteLine("Hello From Input Pad"); };
+        midiDevice.StartInput();
+    }
+
+    public PhysicalLaunchpad(uint standaloneInId, uint standaloneOutId)
+    {
+        MmResult error = MidiDevices.OpenDevice(standaloneInId, standaloneOutId, out MidiDevice? device);
+
+        if (error)
+            throw new LpxApiException("Error Contructing Launchpad: " + error);
+
+        midiDevice = device!;
+
+        midiDevice.StartInput();
     }
 
     public override void Dispose()
     {
         _disposeCalled = true;
-        throw new NotImplementedException();
+
+        midiDevice.Close();
     }
 
     private void SendReadBack(byte command)
     {
-        throw new NotImplementedException();
+        midiDevice.SendData(new byte[] { 0xf0, 0x00, 0x20, 0x29, 0x02, 0x0c, command, 0xf7 });
     }
 
     public override void TextScrolling()
     {
-        throw new NotImplementedException();
+        SendReadBack(0x07);
     }
 
     public override void TextScrolling(LpxBool loop)
     {
-        throw new NotImplementedException();
+        midiDevice.SendData(new byte[] { 0xf0, 0x00, 0x20, 0x29, 0x02, 0x0c, 0x07, loop, 0xf7 });
     }
 
     public override void TextScrolling(LpxBool loop, LpxSignedByte speed)
     {
-        throw new NotImplementedException();
+        midiDevice.SendData(new byte[] { 0xf0, 0x00, 0x20, 0x29, 0x02, 0x0c, 0x07, loop, speed, 0xf7 });
     }
 
     public override void TextScrolling(LpxBool loop, LpxSignedByte speed, Palette palette)
     {
-        throw new NotImplementedException();
+        midiDevice.SendData(new byte[] { 0xf0, 0x00, 0x20, 0x29, 0x02, 0x0c, 0x07, loop, speed, 0x0, palette, 0xf7 });
     }
 
     public override void TextScrolling(LpxBool loop, LpxSignedByte speed, UInt7 r, UInt7 g, UInt7 b)
     {
-        throw new NotImplementedException();
+        midiDevice.SendData(new byte[] { 0xf0, 0x00, 0x20, 0x29, 0x02, 0x0c, 0x07, loop, speed, 0x1, r, g, b, 0xf7 });
     }
 
     public override void TextScrolling(LpxBool loop, LpxSignedByte speed, Palette palette, string asciiText)
     {
-        throw new NotImplementedException();
+        byte[] textArray = PrepForScroll(asciiText);
+        byte[] newArray = new byte[textArray.Length + 12];
+        Array.Copy(textArray, 0, newArray, 11, textArray.Length);
+
+        newArray[0] = 0xf0;
+        newArray[1] = 0x00;
+        newArray[2] = 0x20;
+        newArray[3] = 0x29;
+        newArray[4] = 0x02;
+        newArray[5] = 0x0c;
+        newArray[6] = 0x07;
+        newArray[7] = loop;
+        newArray[8] = speed;
+        newArray[9] = 0x0;
+        newArray[10] = palette;
+        newArray[newArray.Length - 1] = 0xf7;
+
+        midiDevice.SendData(newArray);
     }
 
     public override void TextScrolling(LpxBool loop, LpxSignedByte speed, UInt7 r, UInt7 g, UInt7 b, string asciiText)
     {
-        throw new NotImplementedException();
+        byte[] textArray = PrepForScroll(asciiText);
+        byte[] newArray = new byte[textArray.Length + 14];
+        Array.Copy(textArray, 0, newArray, 13, textArray.Length);
+
+        newArray[0] = 0xf0;
+        newArray[1] = 0x00;
+        newArray[2] = 0x20;
+        newArray[3] = 0x29;
+        newArray[4] = 0x02;
+        newArray[5] = 0x0c;
+        newArray[6] = 0x07;
+        newArray[7] = loop;
+        newArray[8] = speed;
+        newArray[9] = 0x1;
+        newArray[10] = r;
+        newArray[11] = g;
+        newArray[12] = b;
+        newArray[newArray.Length - 1] = 0xf7;
+
+        midiDevice.SendData(newArray);
     }
 
     public override void ClearDawState(LpxBool clearSession, LpxBool clearDrumRack, LpxBool clearControlChanges)
@@ -116,7 +174,7 @@ public sealed class PhysicalLaunchpad : Launchpad
 
     public override void SetProgrammerMode(LpxBool enter)
     {
-        throw new NotImplementedException();
+        midiDevice.SendData(new byte[] { 0xf0, 0x00, 0x20, 0x29, 0x02, 0x0c, 0x0e, enter.Value, 0xf7 });
     }
 
     public override void SetDawNoteDrumRackMode(NoteDrumRackMode mode)
@@ -177,6 +235,17 @@ public sealed class PhysicalLaunchpad : Launchpad
     public override void DeviceInquiry()
     {
         throw new NotImplementedException();
+    }
+
+    private static byte[] PrepForScroll(string text)
+    {
+        var l = new List<byte>();
+        foreach (var b in Encoding.ASCII.GetBytes(text))
+        {
+            if (b is >= 0x20 and <= 0x7e) l.Add(b);
+        }
+
+        return l.ToArray();
     }
 
     public override void RequestLayout() => SendReadBack(0x00);
