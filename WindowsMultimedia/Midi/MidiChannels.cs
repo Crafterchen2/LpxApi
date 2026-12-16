@@ -1,9 +1,9 @@
-﻿using LpxApi.windows;
+﻿using LpxApi.midi;
+using LpxApi.windows;
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
-using WindowsMultimedia.Midi;
 using static AppleMidi.WindowsMultimedia.Midi.MidiHeaderMarshaller;
 using static AppleMidi.WindowsMultimedia.Midi.MidiOutCapsMarshaller;
 
@@ -24,20 +24,26 @@ namespace AppleMidi.WindowsMultimedia.Midi
         public abstract MmResult Open();
         public abstract MmResult Close();
 
-        public delegate void ChannelOpenDelegate(MidiConnection channel);
-        public delegate void ChannelCloseDelegate(MidiConnection channel);
-        public delegate void MidiDataDelegate(MidiConnection channel, StatusByte status, byte data1, byte data2);
-        public delegate void HeaderFinishedDelegate(MidiConnection channel, MidiHeader header);
+        public delegate void ChannelOpenDelegate(MidiConnection connection);
+        public delegate void ChannelCloseDelegate(MidiConnection connection);
+        public delegate void MidiDataDelegate(MidiConnection connection, StatusByte status, byte data1, byte data2);
+        public delegate void HeaderFinishedDelegate(MidiConnection connection, MidiHeader header);
+        public delegate void AnyButtonDelegate(MidiConnection connection, StatusByte status, byte data1, byte data2);
+        public delegate void ButtonReleasedDelegate(MidiConnection connection, MidiChannel channel, byte data1);
+        public delegate void ButtonDownDelegate(MidiConnection connection, MidiChannel channel, byte data1, byte data2);
+        public delegate void ButtonHoldDelegate(MidiConnection connection, MidiChannel channel, byte data1, byte data2);
 
         public event ChannelOpenDelegate? ChannelOpen;
         public event ChannelCloseDelegate? ChannelClose;
         public event MidiDataDelegate? MidiData;
         public event HeaderFinishedDelegate? HeaderFinished;
+        public event AnyButtonDelegate? AnyButton;
+        public event ButtonReleasedDelegate? ButtonReleased;
+        public event ButtonDownDelegate? ButtonDown;
+        public event ButtonHoldDelegate? ButtonHold;
 
         protected void MidiProc(UIntPtr hMidiIn, MidiMessageType wMsg, ulong dwInstance, ulong dwParam1, ulong dwParam2)
         {
-            Console.WriteLine("Midi Proc: " + wMsg);
-
             switch (wMsg)
             {
                 case MidiMessageType.MIM_OPEN:
@@ -66,6 +72,28 @@ namespace AppleMidi.WindowsMultimedia.Midi
                     byte data2 = (byte)((data >> 16) & 0xFF);
 
                     MidiData?.Invoke(this, status, data1, data2);
+                    ChannelStatus chStatus = status;
+                    if (chStatus.Type
+                        is ChannelStatusType.NoteOn
+                        or ChannelStatusType.PolyAftertouch
+                        or ChannelStatusType.NoteOff
+                        or ChannelStatusType.CmChange)
+                    {
+                        AnyButton?.Invoke(this, status, data1, data2);
+                        switch (chStatus.Type)
+                        {
+                            case ChannelStatusType.NoteOn or ChannelStatusType.NoteOff or ChannelStatusType.CmChange when data2 == 0:
+                                ButtonReleased?.Invoke(this, chStatus.Channel, data1);
+                                break;
+                            case ChannelStatusType.NoteOn or ChannelStatusType.CmChange:
+                                ButtonDown?.Invoke(this, chStatus.Channel, data1, data2);
+                                break;
+                            case ChannelStatusType.PolyAftertouch:
+                                ButtonHold?.Invoke(this, chStatus.Channel, data1, data2);
+                                break;
+                        }
+                    }
+
                     break;
                 //*/
 
@@ -79,13 +107,8 @@ namespace AppleMidi.WindowsMultimedia.Midi
                         for (int i = 0; i < dataHeader->dwBytesRecorded; i++)
                             Console.Write(", " + dataHeader->lpData[i]);
                         Console.WriteLine("");
-                    }
-                    
-                    //MidiHeaderUnmanaged dataHeader = Marshal.PtrToStructure<MidiHeaderUnmanaged>((nint));
 
-                    unsafe
-                    {
-                        
+
                     }
 
                     break;
@@ -140,6 +163,11 @@ namespace AppleMidi.WindowsMultimedia.Midi
         public MmResult Stop()
         {
             return Winmm.midiInStop(channelHandle);
+        }
+
+        public MmResult Reset()
+        {
+            return Winmm.midiInReset(channelHandle);
         }
     }
 

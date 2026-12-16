@@ -73,6 +73,9 @@ namespace AppleMidi.WindowsMultimedia
         internal static partial MmResult midiInStop(UIntPtr hmi);
 
         [LibraryImport("winmm.dll")]
+        internal static partial MmResult midiInReset(UIntPtr hmi);
+
+        [LibraryImport("winmm.dll")]
         internal static partial MmResult midiInAddBuffer(UIntPtr hmo, MidiHeader midiHeader, uint cbmh);
 
         [LibraryImport("winmm.dll")]

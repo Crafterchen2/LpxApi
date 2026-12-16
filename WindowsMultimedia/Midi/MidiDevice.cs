@@ -51,6 +51,10 @@ namespace AppleMidi.WindowsMultimedia.Midi
                     UserData = (ulong)i
                 };
 
+                MidiHeader header = midiOutputHeaders[i];
+                for (int n = 0; n < size; n++)
+                    header.Data[n] = 0;
+
                 MmResult prepareError = Winmm.midiOutPrepareHeader(midiOutChannel.channelHandle, ref midiOutputHeaders[i], (uint)Marshal.SizeOf<MidiHeaderMarshaller.MidiHeaderUnmanaged>());
                 if(prepareError.Error)
                 {
@@ -67,6 +71,8 @@ namespace AppleMidi.WindowsMultimedia.Midi
             {
                 MidiHeaderUnmanaged* currentPointer = (MidiHeaderUnmanaged*) Marshal.AllocCoTaskMem(Marshal.SizeOf<MidiHeaderUnmanaged>());
                 currentPointer->lpData = (byte*)Marshal.AllocCoTaskMem(size);
+                for (int n = 0; n < size; n++)
+                    currentPointer->lpData[n] = 0;
                 currentPointer->dwBytesRecorded = 0;
                 currentPointer->dwBufferLength = (uint)size;
                 currentPointer->dwFlags = 0;
@@ -110,22 +116,44 @@ namespace AppleMidi.WindowsMultimedia.Midi
 
         public unsafe void Close()
         {
+            MmResult stopResult = new MmResult(0);
+            do
+            {
+                stopResult = midiInChannel.Reset();
+            } while (stopResult);
+            do
+            {
+                stopResult = midiInChannel.Stop();
+            } while (stopResult);
+
             for (int i = 0; i < midiOutputHeaders.Length; i++)
             {
-                Winmm.midiOutUnprepareHeader(midiOutChannel.channelHandle, ref midiOutputHeaders[i], (uint)Marshal.SizeOf<MidiHeaderMarshaller.MidiHeaderUnmanaged>());
-                Marshal.FreeCoTaskMem((nint)midiOutputHeaders[i].Data);
+                MmResult result = Winmm.midiOutUnprepareHeader(midiOutChannel.channelHandle, ref midiOutputHeaders[i], (uint)Marshal.SizeOf<MidiHeaderMarshaller.MidiHeaderUnmanaged>());
+                if (result.NoError)
+                    Marshal.FreeCoTaskMem((nint)midiOutputHeaders[i].Data);
+                else
+                {
+                    Thread.Sleep(1);
+                    i--;
+                }
             }
 
             for (int i = 0; i < midiInputHeaders.Length; i++)
             {
-                Winmm.midiInUnprepareHeader(midiOutChannel.channelHandle, midiInputHeaders[i], (uint)Marshal.SizeOf<MidiHeaderMarshaller.MidiHeaderUnmanaged>());
-                
-                Marshal.FreeCoTaskMem((nint)midiInputHeaders[i]->lpData);
-                Marshal.FreeCoTaskMem((nint)midiInputHeaders[i]);
+                MmResult result = Winmm.midiInUnprepareHeader(midiInChannel.channelHandle, midiInputHeaders[i], (uint)Marshal.SizeOf<MidiHeaderMarshaller.MidiHeaderUnmanaged>());
+
+                if (result.NoError)
+                {
+                    Marshal.FreeCoTaskMem((nint)midiInputHeaders[i]->lpData);
+                    Marshal.FreeCoTaskMem((nint)midiInputHeaders[i]);
+                }
+                else
+                {
+                    Thread.Sleep(1);
+                    i--;
+                }
             }
 
-            midiInChannel.Stop();
-            
             midiInChannel.Close();
             midiOutChannel.Close();
         }
@@ -145,7 +173,7 @@ namespace AppleMidi.WindowsMultimedia.Midi
             MidiHeader midiHeader = midiOutputHeaders[bufferSlot];
 
             uint lastSize = midiHeader.BytesRecorded;
-            midiHeader.BufferLength = (uint) data.Length;
+            midiHeader.BytesRecorded = (uint) data.Length;
             Marshal.Copy(data, 0, (nint)midiHeader.Data, data.Length);
 
             for (int i = data.Length; i < lastSize; i++)

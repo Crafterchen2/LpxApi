@@ -127,6 +127,11 @@ public abstract class Colorspec : PureColorspec, IByteTransmittable
         };
     }
 
+    public int ToBytesSize()
+    {
+        return 2 + Data.Length;
+    }
+
     public byte[] ToBytes()
     {
         var rv = new byte[2 + Data.Length];

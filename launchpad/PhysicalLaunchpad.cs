@@ -2,6 +2,7 @@ using AppleMidi.WindowsMultimedia;
 using AppleMidi.WindowsMultimedia.Midi;
 using LpxApi.midi;
 using LpxApi.windows;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace LpxApi.launchpad;
@@ -23,7 +24,11 @@ public sealed class PhysicalLaunchpad : Launchpad
 
         midiDevice = device!;
 
-        midiDevice.midiInChannel.MidiData += (channel, status, data1, data2) => { Console.WriteLine("Hello From Input Pad"); };
+        midiDevice.midiInChannel.MidiData += (channel, status, data1, data2) => { InvokeMidiReceived(status, data1, data2); };
+        midiDevice.midiInChannel.AnyButton += (channel, status, data1, data2) => { InvokeButtonAny(status, data1, data2); };
+        midiDevice.midiInChannel.ButtonDown += (channel, status, data1, data2) => { InvokeButtonPressed(status, data1, data2); };
+        midiDevice.midiInChannel.ButtonHold += (channel, status, data1, data2) => { InvokeButtonHold(status, data1, data2); };
+        midiDevice.midiInChannel.ButtonReleased += (channel, status, data1) => { InvokeButtonReleased(status, data1); };
         midiDevice.StartInput();
     }
 
@@ -139,7 +144,30 @@ public sealed class PhysicalLaunchpad : Launchpad
 
     public override void SetLedLighting(Colorspec[] colors)
     {
-        throw new NotImplementedException();
+        int colorSpecSize = 0;
+        for (int i = 0; i < colors.Length; i++)
+            colorSpecSize += colors[i].ToBytesSize();
+
+        byte[] newArray = new byte[colorSpecSize + 8];
+        newArray[0] = 0xf0;
+        newArray[1] = 0x00;
+        newArray[2] = 0x20;
+        newArray[3] = 0x29;
+        newArray[4] = 0x02;
+        newArray[5] = 0x0c;
+        newArray[6] = 0x03;
+
+        int startIndex = 7;
+        for(int i = 0;i<colors.Length;i++)
+        {
+            byte[] data = colors[i].ToBytes();
+            Array.Copy(data, 0, newArray, startIndex, data.Length);
+            startIndex += data.Length;
+        }
+
+        newArray[newArray.Length - 1] = 0xf7;
+
+        midiDevice.SendData(newArray);
     }
 
     public override void SetVelocityCurve(Curve curve, UInt7? fixedVelocity = null)
